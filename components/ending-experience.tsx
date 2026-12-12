@@ -171,17 +171,18 @@ export function EndingExperience({ autoStart = false, onComplete }: { autoStart?
     <div className="ambient-layer" aria-hidden="true" />
     <header className="site-header" inert={isFinal} aria-hidden={isFinal}><a href="#top" className="wordmark">FOCUS <span>ON</span> YOU<span className="wordmark-dot">.</span></a><span className="header-label">THE ENDING CREDITS</span><span className="header-right">A STORY WE SHARED <span>✳</span></span></header>
     {phase === 'ready' || phase === 'intro' ? <section id="top" className="opening" aria-label="엔딩 오프닝"><div className="opening-copy"><h1>FOCUS ON YOU</h1><button className="start-button" onClick={start} disabled={phase !== 'ready'}><Play size={16} fill="currentColor" aria-hidden="true" /> 엔딩 재생</button></div></section> : <>
-      <div id="top" className="credits-layout" role="region" aria-label="크레딧과 SNS 피드" tabIndex={isFinal ? -1 : 0} inert={isFinal} aria-hidden={isFinal}><section className="credit-column" aria-label="제작진 크레딧"><div className="section-kicker"><span className="tiny-dot" /> THE PEOPLE BEHIND THE STORY</div><div className="credit-intro"><p>오늘은 셋을 세기 전에, 조금만 더 여기 서있자.</p><h1>
+      <div id="top" className="credits-layout" role="region" aria-label="크레딧과 SNS 피드" tabIndex={isFinal ? -1 : 0} inert={isFinal} aria-hidden={isFinal}><section className="credit-column" aria-label="제작진 크레딧"><div className="section-kicker"><span className="tiny-dot" /> THE PEOPLE BEHIND THE STORY</div><div className="credit-intro"><h1>
   True Ending.
   <em style={{
     display: 'block',
     marginTop: '0.5rem',
     fontFamily: 'system-ui, sans-serif',
     fontStyle: 'normal',
+    letterSpacing: 'normal',
     fontSize: 'clamp(1.125rem, 3vw, 1.75rem)',
     lineHeight: 1.4,
   }}>
-    플레이해주셔서 감사합니다.
+    플레이해 주셔서 감사합니다.
   </em>
 </h1>
 <p className="credit-description">
