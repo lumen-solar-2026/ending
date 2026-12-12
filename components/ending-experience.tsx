@@ -210,7 +210,7 @@ export function EndingExperience({ autoStart = false, onComplete }: { autoStart?
         `}</style>
         <div className="credit-current" key={credit.at}>
           <span>{credit.role}</span>
-          <strong>{credit.name}</strong>
+          <strong style={{ wordBreak: 'keep-all', overflowWrap: 'break-word' }}>{credit.name}</strong>
           {credit.author && <small className="credit-author">{credit.author}</small>}
           {credit.role === 'CREATED & DIRECTED BY' && <small>AI-assisted independent project</small>}
         </div>
