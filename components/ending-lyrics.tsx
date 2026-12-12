@@ -49,29 +49,53 @@ const cues: ReadonlyArray<readonly [number, number, string, string]> = [
 ]
 
 export function EndingLyrics({ time, active = true }: { time: number; active?: boolean }) {
-  const index = active && Number.isFinite(time)
-    ? cues.findIndex(([start, end], i) => time >= start && time < Math.min(end + 1, cues[i + 1]?.[0] ?? Infinity))
-    : -1
+  const valid = active && Number.isFinite(time)
+  const exact = valid ? cues.findIndex(([start, end], i) => time >= start && time < Math.min(end + 1, cues[i + 1]?.[0] ?? Infinity)) : -1
+  // Keep the last line during brief breaths; hide during longer instrumental breaks.
+  const previous = valid ? cues.reduce((last, [start], i) => time >= start ? i : last, -1) : -1
+  const next = cues[previous + 1]
+  const bridging = previous >= 0 && next && next[0] - (cues[previous][1] + 1) <= 3 && time < next[0]
+  const preview = valid && exact < 0 && !bridging && next && next[0] - time <= 2 && next[0] > time
+  const index = exact >= 0 ? exact : bridging ? previous : preview ? previous + 1 : -1
   const cue = cues[index]
+  const visible = Boolean(cue)
   return (
-    <div className="fou-lyrics" aria-label="엔딩곡 가사" aria-hidden={!cue}>
+    <div className="fou-lyrics" aria-label="엔딩곡 가사" aria-hidden={!visible}>
       <style>{`
         .fou-lyrics { display: none; }
         @media (min-width: 701px) and (hover: hover) and (pointer: fine) {
-          .fou-lyrics { display: block; flex: 0 0 auto; min-height: 100px; margin-top: clamp(18px, 5vh, 64px); padding: 0 0 8px; pointer-events: none; }
+          .fou-lyrics { --lyric-row: clamp(24px, 3.5vh, 36px); --lyric-window: 5; display: block; flex: 0 0 auto; min-width: 0; margin-top: clamp(12px, 3vh, 32px); padding-bottom: 4px; pointer-events: none; }
           .fou-lyrics__content { opacity: 1; transition: opacity .25s ease; }
           .fou-lyrics[aria-hidden='true'] .fou-lyrics__content { opacity: 0; }
-          .fou-lyrics__label { color: #a69aa4; font-size: 10px; font-weight: 500; letter-spacing: .08em; margin: 0 0 9px; }
-          .fou-lyrics__line { color: #f4eff0; font-size: clamp(17px, 1.65vw, 24px); font-weight: 400; line-height: 1.55; margin: 0; overflow-wrap: anywhere; animation: fou-lyric-in .3s ease both; }
-          .fou-lyrics__singer { color: #d8b6c8; font-size: 11px; margin: 6px 0 0; }
+          .fou-lyrics__label { color: #a69aa4; font-size: 10px; font-weight: 500; letter-spacing: .08em; margin: 0 0 5px; }
+          .fou-lyrics__viewport { position: relative; overflow: hidden; height: calc(var(--lyric-row) * var(--lyric-window)); mask-image: linear-gradient(to bottom, transparent, black 13%, black 87%, transparent); }
+          .fou-lyrics__track { position: absolute; inset: 0 0 auto; top: 50%; transform: translateY(calc(var(--lyric-row) * var(--lyric-offset))); transition: transform .42s cubic-bezier(.22,.7,.25,1); will-change: transform; }
+          .fou-lyrics__line { display: flex; align-items: center; height: var(--lyric-row); white-space: nowrap; overflow: hidden; font-size: clamp(12px, 1.15vw, 16px); line-height: 1.25; color: #a69aa4; opacity: .48; font-weight: 400; letter-spacing: -.025em; margin: 0; transition: color .28s ease, opacity .28s ease, font-size .28s ease; }
+          .fou-lyrics__line[data-distance="1"] { opacity: .78; }
+          .fou-lyrics__line[data-current="true"] { color: #f4eff0; opacity: 1; font-size: clamp(15px, 1.65vw, 23px); font-weight: 500; }
+          .fou-lyrics__line[data-preview="true"] { color: #d8b6c8; opacity: .7; }
+          .fou-lyrics__singer { color: #d8b6c8; font-size: 11px; line-height: 1.3; min-height: 15px; margin: 4px 0 0; }
           .is-final .fou-lyrics, .phase-transition .fou-lyrics { visibility: hidden; }
         }
-        @media (prefers-reduced-motion: reduce) { .fou-lyrics__line { animation: none; } .fou-lyrics__content { transition: none; } }
-        @keyframes fou-lyric-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+        @media (min-width: 701px) and (max-height: 850px) {
+          .fou-lyrics { --lyric-window: 3; margin-top: 12px; }
+        }
+        @media (min-width: 701px) and (max-height: 660px) {
+          .fou-lyrics { --lyric-row: 23px; margin-top: 6px; }
+          .fou-lyrics__label { margin-bottom: 2px; }
+          .fou-lyrics__line[data-current="true"] { font-size: 16px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .fou-lyrics__track, .fou-lyrics__line, .fou-lyrics__content { transition: none; } }
       `}</style>
       <div className="fou-lyrics__content">
         <p className="fou-lyrics__label">♪ 셋을 세기 전에</p>
-        <p key={index} className="fou-lyrics__line">{cue?.[2] ?? '\u00a0'}</p>
+        <div className="fou-lyrics__viewport">
+          <div className="fou-lyrics__track" style={{ '--lyric-offset': -(Math.max(0, index) + 0.5) } as import('react').CSSProperties}>
+            {cues.map((line, i) => (
+              <p key={line[0]} className="fou-lyrics__line" data-distance={Math.abs(i - index)} data-current={i === index && !preview} data-preview={i === index && !!preview} aria-hidden={i !== index}>{line[2]}</p>
+            ))}
+          </div>
+        </div>
         <p className="fou-lyrics__singer">{cue?.[3] ?? '\u00a0'}</p>
       </div>
     </div>
