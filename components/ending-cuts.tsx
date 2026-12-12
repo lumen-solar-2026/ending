@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useRef, type RefObject } from 'react'
-import { endingConfig } from '@/lib/ending-config'
+import { endingConfig, endingSongTime } from '@/lib/ending-config'
 
 const crossfadeDuration = 0.5
 
-export function EndingCuts({ audioRef, time }: { audioRef: RefObject<HTMLAudioElement | null>; time: number }) {
+export function EndingCuts({ mediaRef, time }: { mediaRef: RefObject<HTMLVideoElement | null>; time: number }) {
   const imageRef = useRef<HTMLDivElement>(null)
   const cuts = endingConfig.endingCuts
   const index = Math.max(0, cuts.findLastIndex(cut => time >= cut.at))
@@ -14,29 +14,29 @@ export function EndingCuts({ audioRef, time }: { audioRef: RefObject<HTMLAudioEl
 
   useEffect(() => {
     if (!fading) return
-    const audio = audioRef.current
+    const media = mediaRef.current
     const image = imageRef.current
-    if (!audio || !image) return
+    if (!media || !image) return
     let frame = 0
     const update = () => {
-      image.style.opacity = String(Math.max(0, Math.min(1, (audio.currentTime - current.at) / crossfadeDuration)))
+      image.style.opacity = String(Math.max(0, Math.min(1, (endingSongTime(media.currentTime) - current.at) / crossfadeDuration)))
     }
     const tick = () => {
       update()
-      if (!audio.paused && !audio.ended && audio.currentTime < current.at + crossfadeDuration) frame = requestAnimationFrame(tick)
+      if (!media.paused && !media.ended && endingSongTime(media.currentTime) < current.at + crossfadeDuration) frame = requestAnimationFrame(tick)
     }
     const play = () => { cancelAnimationFrame(frame); tick() }
-    audio.addEventListener('play', play)
-    audio.addEventListener('pause', update)
-    audio.addEventListener('seeked', update)
+    media.addEventListener('play', play)
+    media.addEventListener('pause', update)
+    media.addEventListener('seeked', update)
     tick()
     return () => {
       cancelAnimationFrame(frame)
-      audio.removeEventListener('play', play)
-      audio.removeEventListener('pause', update)
-      audio.removeEventListener('seeked', update)
+      media.removeEventListener('play', play)
+      media.removeEventListener('pause', update)
+      media.removeEventListener('seeked', update)
     }
-  }, [audioRef, current.at, fading])
+  }, [mediaRef, current.at, fading])
 
   return <section className="final-scene" aria-label="엔딩 이미지">
     <div className="ending-cuts">

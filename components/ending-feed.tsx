@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Heart, MessageCircle, MoreHorizontal, Sparkle, Image as ImageIcon } from 'lucide-react'
-import { endingConfig, type EndingPost } from '@/lib/ending-config'
+import { endingConfig, endingSongTime, type EndingPost } from '@/lib/ending-config'
 
 export function MediaSlot({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
   const [failed, setFailed] = useState(false)
@@ -46,54 +46,54 @@ function stagesAt(time: number) {
   return `${stages}|${mobileIndex}`
 }
 
-export const EndingFeed = memo(function EndingFeed({ audioRef }: { audioRef: RefObject<HTMLAudioElement | null> }) {
+export const EndingFeed = memo(function EndingFeed({ mediaRef }: { mediaRef: RefObject<HTMLVideoElement | null> }) {
   const feedRef = useRef<HTMLElement>(null)
   const preloaded = useRef(new Set<string>())
-  const [stages, setStages] = useState(() => stagesAt(audioRef.current?.currentTime ?? 0))
+  const [stages, setStages] = useState(() => stagesAt(endingSongTime(mediaRef.current?.currentTime ?? 0)))
   const stagesRef = useRef(stages)
   const previousStages = useRef(stages)
   const positions = useRef(new Map<string, Position>())
   const animations = useRef<TimedAnimation[]>([])
   const jumped = useRef(false)
-  const lastTime = useRef(audioRef.current?.currentTime ?? 0)
+  const lastTime = useRef(endingSongTime(mediaRef.current?.currentTime ?? 0))
 
   useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
+    const media = mediaRef.current
+    if (!media) return
     let frame = 0
     const update = () => {
-      const time = audio.currentTime
+      const time = endingSongTime(media.currentTime)
       const next = stagesAt(time)
       if (next !== stagesRef.current) {
-        jumped.current = audio.seeking || Math.abs(time - lastTime.current) > 1.5
+        jumped.current = media.seeking || Math.abs(time - lastTime.current) > 1.5
         stagesRef.current = next
         setStages(next)
       }
       lastTime.current = time
       for (const item of animations.current) item.animation.currentTime = Math.max(0, Math.min(item.duration, (time - item.start) * 1000))
     }
-    const tick = () => { update(); if (!audio.paused && !audio.ended) frame = requestAnimationFrame(tick) }
+    const tick = () => { update(); if (!media.paused && !media.ended) frame = requestAnimationFrame(tick) }
     const play = () => { cancelAnimationFrame(frame); tick() }
-    audio.addEventListener('play', play)
-    audio.addEventListener('seeking', update)
-    audio.addEventListener('seeked', update)
-    audio.addEventListener('timeupdate', update)
-    audio.addEventListener('pause', update)
+    media.addEventListener('play', play)
+    media.addEventListener('seeking', update)
+    media.addEventListener('seeked', update)
+    media.addEventListener('timeupdate', update)
+    media.addEventListener('pause', update)
     update()
-    if (!audio.paused) play()
+    if (!media.paused) play()
     return () => {
       cancelAnimationFrame(frame)
-      audio.removeEventListener('play', play)
-      audio.removeEventListener('seeking', update)
-      audio.removeEventListener('seeked', update)
-      audio.removeEventListener('timeupdate', update)
-      audio.removeEventListener('pause', update)
+      media.removeEventListener('play', play)
+      media.removeEventListener('seeking', update)
+      media.removeEventListener('seeked', update)
+      media.removeEventListener('timeupdate', update)
+      media.removeEventListener('pause', update)
       animations.current.forEach(({ animation }) => animation.cancel())
     }
-  }, [audioRef])
+  }, [mediaRef])
 
   useEffect(() => {
-    const time = audioRef.current?.currentTime ?? 0
+    const time = endingSongTime(mediaRef.current?.currentTime ?? 0)
     const upcoming = posts.filter(post => post.image && post.deleteAt > time)
     const visible = upcoming.filter(post => post.revealAt <= time)
     const next = upcoming.find(post => post.revealAt > time)
@@ -104,12 +104,12 @@ export const EndingFeed = memo(function EndingFeed({ audioRef }: { audioRef: Ref
       image.src = post.image
       void image.decode().catch(() => {})
     }
-  }, [audioRef, stages])
+  }, [mediaRef, stages])
 
   useLayoutEffect(() => {
     const feed = feedRef.current
-    const audio = audioRef.current
-    if (!feed || !audio) return
+    const media = mediaRef.current
+    if (!feed || !media) return
     const mobile = window.matchMedia('(max-width: 700px)').matches
     const shellSelector = mobile ? '.post-shell[data-mobile-current="true"]' : '.post-shell'
     const oldPositions = positions.current
@@ -124,12 +124,12 @@ export const EndingFeed = memo(function EndingFeed({ audioRef }: { audioRef: Ref
     const changedDelete = posts.findIndex((_, i) => stages[i] === '2' && oldStages[i] !== '2')
     const movementIndex = changedCollapse >= 0 ? changedCollapse : changedDelete
     const movementDuration = changedCollapse >= 0 ? collapseDuration : .35
-    const movementStart = movementIndex < 0 ? audio.currentTime : posts[movementIndex].deleteAt + (changedCollapse >= 0 ? deletionNotice : 0)
+    const movementStart = movementIndex < 0 ? endingSongTime(media.currentTime) : posts[movementIndex].deleteAt + (changedCollapse >= 0 ? deletionNotice : 0)
     const animate = (element: HTMLElement, keyframes: Keyframe[], start: number, duration: number) => {
       if (reducedMotion) return
       const animation = element.animate(keyframes, { duration: duration * 1000, fill: 'both', easing: 'linear' })
       animation.pause()
-      animation.currentTime = Math.max(0, Math.min(duration * 1000, (audio.currentTime - start) * 1000))
+      animation.currentTime = Math.max(0, Math.min(duration * 1000, (endingSongTime(media.currentTime) - start) * 1000))
       animations.current.push({ animation, start, duration: duration * 1000 })
     }
 
@@ -176,7 +176,7 @@ export const EndingFeed = memo(function EndingFeed({ audioRef }: { audioRef: Ref
         return [shell.dataset.postId!, { top: rect.top - bounds.top, left: rect.left - bounds.left, width: rect.width, height: rect.height }]
       }))
     }
-  }, [audioRef, stages])
+  }, [mediaRef, stages])
 
   const mobileEvent = stages.slice(posts.length + 1)
   const archiveState = mobileEvent === 'm' || mobileEvent === 'e' ? mobileEvent : ''

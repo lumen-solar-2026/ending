@@ -1,15 +1,15 @@
 'use client'
 
 import { useEffect, useState, type RefObject } from 'react'
-import { endingConfig } from '@/lib/ending-config'
+import { endingConfig, endingSongTime } from '@/lib/ending-config'
 
 function performanceAt(time: number) {
   const { soloStartAt, junVocalStartAt, junVocalEndAt } = endingConfig.timing
   return time >= soloStartAt ? 'solo' : time >= junVocalStartAt && time < junVocalEndAt ? 'vocal' : 'band'
 }
 
-export function BandDock({ audioRef, isFinal }: { audioRef: RefObject<HTMLAudioElement | null>; isFinal: boolean }) {
-  const [performance, setPerformance] = useState(() => performanceAt(audioRef.current?.currentTime ?? 0))
+export function BandDock({ mediaRef, isFinal }: { mediaRef: RefObject<HTMLVideoElement | null>; isFinal: boolean }) {
+  const [performance, setPerformance] = useState(() => performanceAt(endingSongTime(mediaRef.current?.currentTime ?? 0)))
   const [soloLoaded, setSoloLoaded] = useState(false)
   const [vocalLoaded, setVocalLoaded] = useState(false)
   const [bandFailed, setBandFailed] = useState(false)
@@ -17,23 +17,23 @@ export function BandDock({ audioRef, isFinal }: { audioRef: RefObject<HTMLAudioE
   const [vocalFailed, setVocalFailed] = useState(false)
 
   useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
+    const media = mediaRef.current
+    if (!media) return
     let frame = 0
-    let current = performanceAt(audio.currentTime)
+    let current = performanceAt(endingSongTime(media.currentTime))
     setPerformance(current)
     const update = () => {
-      const next = performanceAt(audio.currentTime)
+      const next = performanceAt(endingSongTime(media.currentTime))
       if (next !== current) { current = next; setPerformance(next) }
     }
-    const tick = () => { update(); if (!audio.paused && !audio.ended) frame = requestAnimationFrame(tick) }
+    const tick = () => { update(); if (!media.paused && !media.ended) frame = requestAnimationFrame(tick) }
     const play = () => { cancelAnimationFrame(frame); tick() }
-    audio.addEventListener('play', play)
-    audio.addEventListener('seeked', update)
-    audio.addEventListener('timeupdate', update)
-    if (!audio.paused) play()
-    return () => { cancelAnimationFrame(frame); audio.removeEventListener('play', play); audio.removeEventListener('seeked', update); audio.removeEventListener('timeupdate', update) }
-  }, [audioRef])
+    media.addEventListener('play', play)
+    media.addEventListener('seeked', update)
+    media.addEventListener('timeupdate', update)
+    if (!media.paused) play()
+    return () => { cancelAnimationFrame(frame); media.removeEventListener('play', play); media.removeEventListener('seeked', update); media.removeEventListener('timeupdate', update) }
+  }, [mediaRef])
 
   const showSolo = performance === 'solo' && soloLoaded && !soloFailed
   const showVocal = performance === 'vocal' && vocalLoaded && !vocalFailed
