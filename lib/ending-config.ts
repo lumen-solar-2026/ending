@@ -18,8 +18,7 @@ const junVerseAt = 84.4
 export const endingConfig = {
   bandReference: `${root}/band-reference.png`,
   introPoster: `${root}/intro-poster.jpg`,
-  introVideo: `${root}/intro-jihan.mp4`,
-  song: `${root}/ending-theme.mp3`,
+  playbackVideo: `${root}/ending-playback.mp4`,
   pixelBand: `${root}/dot-band.gif`,
   pixelBandStill: `${root}/dot-band-still.png`,
   pixelJunVocal: `${root}/kwonjun_vocal_84_103.gif`,
@@ -37,6 +36,8 @@ export const endingConfig = {
     focus: '#d8b6c8',
   },
   timing: {
+    // The soundtrack begins after the opening frames in ending-playback.mp4.
+    introDuration: 3.133,
     introTransitionDuration: 0.7,
     soloStartAt: 164,
     junVocalStartAt: 84,
@@ -75,4 +76,8 @@ export const endingConfig = {
     { id: '11', author: 'FOCUS ON YOU', accountType: '공식 계정', text: '마지막 무대까지 함께해 주셔서 감사합니다.', image: `${basePath}/images/ending-sns/07_stage_thankyou.webp`, alt: '마지막 무대 이미지', comments: [], revealAt: 153.8, deleteAt: 175.5 },
     { id: '12', author: 'FOCUS ON YOU', accountType: '공식 계정', text: '수고하셨습니다!', image: `${root}/all-eight.webp`, alt: 'LUMEN과 SOLAR 여덟 멤버의 단체 사진', comments: [], revealAt: 180.5, deleteAt: Infinity },
   ] satisfies EndingPost[],
+}
+
+export function endingSongTime(time: number) {
+  return Math.max(0, time - endingConfig.timing.introDuration)
 }
