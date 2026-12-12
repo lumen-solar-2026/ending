@@ -1,3 +1,131 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Pause, Play, RotateCcw } from 'lucide-react'
+import { endingConfig, endingSongTime } from '@/lib/ending-config'
+import { EndingFeed } from './ending-feed'
+import { EndingCuts } from './ending-cuts'
+import { BandDock } from './band-dock'
+import { EndingLyrics } from './ending-lyrics'
+
+type Phase = 'ready' | 'intro' | 'transition' | 'playing' | 'finalPhoto' | 'fadingOut' | 'finished'
+
+const { timing, endingCuts } = endingConfig
+const firstCut = endingCuts[0].at
+const lastCut = endingCuts[endingCuts.length - 1].at
+
+function timelineKey(time: number) {
+  return `${Math.floor(time)}:${endingCuts.findLastIndex(cut => time >= cut.at)}:${endingCuts.some(cut => time >= cut.at && time < cut.at + 0.5)}`
+}
+
+export function EndingExperience({ autoStart = false, onComplete }: { autoStart?: boolean; onComplete?: () => void }) {
+  const mainRef = useRef<HTMLElement>(null)
+  const mediaRef = useRef<HTMLVideoElement>(null)
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const hasPlayed = useRef(false)
+  const attempt = useRef(0)
+  const endingStarted = useRef(false)
+  const phaseRef = useRef<Phase>('ready')
+  const [phase, setPhaseState] = useState<Phase>('ready')
+  const setPhase = useCallback((next: Phase) => {
+    if (phaseRef.current === next) return
+    phaseRef.current = next
+    setPhaseState(next)
+  }, [])
+  const [time, setTime] = useState(0)
+  const [duration, setDuration] = useState(182.52)
+  const [playing, setPlaying] = useState(false)
+  const [controlsOpen, setControlsOpen] = useState(false)
+  const [mediaError, setMediaError] = useState('')
+
+  const clearTimers = useCallback(() => {
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+  }, [])
+  useEffect(() => () => { ++attempt.current; clearTimers() }, [clearTimers])
+
+  const playMedia = useCallback(() => {
+    const media = mediaRef.current
+    if (!media) return
+    const token = ++attempt.current
+    setMediaError('')
+    void media.play().catch(error => {
+      if (token !== attempt.current) return
+      setPlaying(false)
+      setMediaError(error.name === 'NotAllowedError'
+        ? '아래 버튼을 눌러 엔딩을 재생해 주세요.'
+        : '엔딩을 재생하지 못했습니다. 다시 재생해 주세요.')
+    })
+  }, [])
+
+  const start = useCallback(() => {
+    const media = mediaRef.current
+    if (!media) return
+    clearTimers()
+    endingStarted.current = false
+    hasPlayed.current = false
+    setTime(0)
+    setPlaying(false)
+    setControlsOpen(false)
+    mainRef.current?.style.setProperty('--intro-progress', '0')
+    setPhase('intro')
+    if (media.error) media.load()
+    if (media.currentTime > 0) media.currentTime = 0
+    // Keep the intro and song on the same inline player and start it in the tap handler.
+    playMedia()
+  }, [clearTimers, playMedia, setPhase])
+
+  useEffect(() => { if (autoStart) start() }, [autoStart, start])
+
+  useEffect(() => {
+    if (phase !== 'playing') return
+    for (const cut of endingCuts) {
+      const image = new Image()
+      image.src = cut.src
+    }
+  }, [phase])
+
+  const syncTime = useCallback((media: HTMLVideoElement, force = false) => {
+    if (!hasPlayed.current || endingStarted.current || !Number.isFinite(media.currentTime)) return
+    if (media.currentTime < timing.introDuration) {
+      const remaining = timing.introDuration - media.currentTime
+      const progress = Math.max(0, 1 - remaining / timing.introTransitionDuration)
+      mainRef.current?.style.setProperty('--intro-progress', String(progress))
+      setPhase(progress > 0 ? 'transition' : 'intro')
+      return
+    }
+    const next = endingSongTime(media.currentTime)
+    setPhase(next >= lastCut ? 'finalPhoto' : 'playing')
+    setTime(previous => force || timelineKey(previous) !== timelineKey(next) ? next : previous)
+  }, [setPhase])
+
+  useEffect(() => {
+    if (phase !== 'intro' && phase !== 'transition') return
+    const media = mediaRef.current
+    if (!media) return
+    let frame = 0
+    const update = () => {
+      syncTime(media)
+      if (media.currentTime < timing.introDuration && !media.ended) frame = requestAnimationFrame(update)
+    }
+    frame = requestAnimationFrame(update)
+    return () => cancelAnimationFrame(frame)
+  }, [phase, syncTime])
+
+  const handleEnded = () => {
+    const media = mediaRef.current
+    if (!media || !media.ended || !hasPlayed.current || endingStarted.current) return
+    setPlaying(false)
+    const songTime = endingSongTime(media.currentTime)
+    if (!Number.isFinite(media.duration) || songTime < lastCut + 0.5 || media.currentTime < media.duration - 0.25) {
+      setMediaError('엔딩이 끝까지 재생되지 않았습니다. 다시 재생해 주세요.')
+      return
+    }
+    endingStarted.current = true
+    setControlsOpen(false)
+    setTime(songTime)
+    setPhase('finalPhoto')
+    timers.current.push(setTimeout(() => {
       setPhase('fadingOut')
       timers.current.push(setTimeout(() => {
         setPhase('finished')
