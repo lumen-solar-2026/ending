@@ -174,3 +174,26 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
   .band-dock { width: min(150px, 45vw); }
   .credit-intro h1 { font-size: 17px; }
 }
+
+
+/* Keep creator credits visible above the fixed pixel band. */
+.credit-current { flex-shrink: 0; }
+.credit-current strong { color: #f4eff0; line-height: 1.35; overflow-wrap: anywhere; }
+.credit-current .credit-author { position: static; color: #d8b6c8; }
+@media (min-width: 701px) {
+  .phase-transition .credits-layout, .phase-credits .credits-layout { height: calc(100dvh - 228px); }
+  .credit-intro { margin-top: clamp(8px, 4vh, 48px); }
+  .credit-intro h1 { font-size: clamp(30px, 4vw, 58px); margin: 12px 0 16px; }
+  .credit-current { margin-top: clamp(12px, 3vh, 36px); padding-top: 14px; gap: 7px; }
+  .credit-bottom { padding-top: 18px; }
+}
+@media (min-width: 701px) and (max-height: 720px) {
+  .credit-intro { margin-top: 12px; }
+  .credit-intro h1 { font-size: 30px; margin: 8px 0; }
+  .credit-intro .credit-description, .credit-bottom { display: none; }
+}
+@media (max-width: 700px) {
+  .credit-column { max-height: none; flex-shrink: 0; }
+  .credit-current .credit-author { position: static; }
+  .credit-current strong { font-size: 15px; }
+}
